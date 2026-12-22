@@ -3,6 +3,7 @@
 #   - đẩy tag dạng v1.0.0 (./push.sh "nội dung" v1.0.0)
 # Android, iOS, macOS chạy trên mac_mini_m2 (có phút miễn phí).
 # Windows và Linux cần bật Billing trên Codemagic.
+# Artifact khai báo cả đường dẫn tính từ gốc repo lẫn từ working_directory; chỉ một cái khớp.
 definitions:
   versions: &versions
     flutter: 3.50.4
@@ -30,8 +31,11 @@ workflows:
       - name: Build APK
         # Đang ký bằng khóa debug nên chỉ để cài thử, chưa đưa lên Google Play được.
         script: flutter build apk --release --build-number=$PROJECT_BUILD_NUMBER
+      - name: Kiểm tra file APK
+        script: ls -l "$CM_BUILD_DIR/client/build/app/outputs/flutter-apk/app-release.apk"
     artifacts:
       - client/build/app/outputs/flutter-apk/app-release.apk
+      - build/app/outputs/flutter-apk/app-release.apk
 
   ios-unsigned:
     name: iOS (IPA chưa ký)
@@ -57,6 +61,7 @@ workflows:
           zip -qry K24Meet-unsigned.ipa Payload
     artifacts:
       - client/build/ipa/*.ipa
+      - build/ipa/*.ipa
 
   macos:
     name: macOS
@@ -76,6 +81,7 @@ workflows:
         script: ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/k24_meet.app build/K24Meet-macos.zip
     artifacts:
       - client/build/K24Meet-macos.zip
+      - build/K24Meet-macos.zip
 
   windows:
     name: Windows
@@ -93,6 +99,7 @@ workflows:
         script: 7z a -r build/K24Meet-windows.zip ./build/windows/x64/runner/Release/*
     artifacts:
       - client/build/K24Meet-windows.zip
+      - build/K24Meet-windows.zip
 
   linux:
     name: Linux
@@ -116,3 +123,4 @@ workflows:
         script: tar -czf build/K24Meet-linux-x64.tar.gz -C build/linux/x64/release/bundle .
     artifacts:
       - client/build/K24Meet-linux-x64.tar.gz
+      - build/K24Meet-linux-x64.tar.gz
