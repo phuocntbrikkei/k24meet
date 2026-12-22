@@ -1,0 +1,35 @@
+name: k24meet
+x-log: &log
+  driver: json-file
+  options: {max-size: "20m", max-file: "5"}
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    command: --innodb-buffer-pool-size=512M
+    environment:
+      MYSQL_DATABASE: k24meet
+      MYSQL_USER: k24meet
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+    volumes: ["mysql_data:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uk24meet -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      retries: 30
+    logging: *log
+  api:
+    build: ./server
+    restart: unless-stopped
+    depends_on: {mysql: {condition: service_healthy}}
+    environment:
+      MYSQL_DSN: k24meet:${MYSQL_PASSWORD}@tcp(mysql:3306)/k24meet?parseTime=true&charset=utf8mb4
+      LIVEKIT_URL: ${LIVEKIT_URL}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      WEB_DIR: /web/current
+    ports: ["127.0.0.1:8090:8090"]
+    volumes: ["./web:/web:ro"]
+    logging: *log
+volumes:
+  mysql_data:

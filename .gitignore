@@ -1,0 +1,11 @@
+# Bí mật và thông tin hạ tầng: không đưa lên GitHub
+vps/vps.config
+.env
+*.env
+*.p8
+*.p12
+*.jks
+*.keystore
+key.properties
+*.mobileprovision
+HANDOFF.md

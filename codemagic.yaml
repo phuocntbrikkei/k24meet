@@ -1,0 +1,118 @@
+# Build K24 Meet trên Codemagic. Mỗi nền tảng là một workflow, chạy khi:
+#   - bấm "Start new build" và chọn workflow, hoặc
+#   - đẩy tag dạng v1.0.0 (./push.sh "nội dung" v1.0.0)
+# Android, iOS, macOS chạy trên mac_mini_m2 (có phút miễn phí).
+# Windows và Linux cần bật Billing trên Codemagic.
+definitions:
+  versions: &versions
+    flutter: 3.50.4
+  tag_trigger: &tag_trigger
+    events: [tag]
+    tag_patterns:
+      - pattern: 'v*'
+        include: true
+  pub_get: &pub_get
+    name: Tải thư viện
+    script: flutter pub get
+
+workflows:
+  android:
+    name: Android (APK)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: client
+    environment:
+      <<: *versions
+      java: 17
+    triggering: *tag_trigger
+    scripts:
+      - *pub_get
+      - name: Build APK
+        # Đang ký bằng khóa debug nên chỉ để cài thử, chưa đưa lên Google Play được.
+        script: flutter build apk --release --build-number=$PROJECT_BUILD_NUMBER
+    artifacts:
+      - client/build/app/outputs/flutter-apk/app-release.apk
+
+  ios-unsigned:
+    name: iOS (IPA chưa ký)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: client
+    environment:
+      <<: *versions
+      xcode: latest
+      cocoapods: default
+    triggering: *tag_trigger
+    scripts:
+      - *pub_get
+      - name: Build iOS không ký
+        script: flutter build ios --release --no-codesign --build-number=$PROJECT_BUILD_NUMBER
+      - name: Đóng gói IPA
+        # IPA này để kiểm tra build, chưa cài được lên iPhone. Bước ký và TestFlight thêm sau.
+        script: |
+          set -e
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry K24Meet-unsigned.ipa Payload
+    artifacts:
+      - client/build/ipa/*.ipa
+
+  macos:
+    name: macOS
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    working_directory: client
+    environment:
+      <<: *versions
+      xcode: latest
+      cocoapods: default
+    triggering: *tag_trigger
+    scripts:
+      - *pub_get
+      - name: Build macOS
+        script: flutter build macos --release --build-number=$PROJECT_BUILD_NUMBER
+      - name: Nén ứng dụng
+        script: ditto -c -k --sequesterRsrc --keepParent build/macos/Build/Products/Release/k24_meet.app build/K24Meet-macos.zip
+    artifacts:
+      - client/build/K24Meet-macos.zip
+
+  windows:
+    name: Windows
+    instance_type: windows_x2
+    max_build_duration: 60
+    working_directory: client
+    environment:
+      <<: *versions
+    triggering: *tag_trigger
+    scripts:
+      - *pub_get
+      - name: Build Windows
+        script: flutter build windows --release
+      - name: Nén ứng dụng
+        script: 7z a -r build/K24Meet-windows.zip ./build/windows/x64/runner/Release/*
+    artifacts:
+      - client/build/K24Meet-windows.zip
+
+  linux:
+    name: Linux
+    instance_type: linux_x2
+    max_build_duration: 60
+    working_directory: client
+    environment:
+      <<: *versions
+      ubuntu: 24.04
+    triggering: *tag_trigger
+    scripts:
+      - name: Cài công cụ build
+        script: |
+          set -e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libpulse-dev
+      - *pub_get
+      - name: Build Linux
+        script: flutter build linux --release --build-number=$PROJECT_BUILD_NUMBER
+      - name: Nén ứng dụng
+        script: tar -czf build/K24Meet-linux-x64.tar.gz -C build/linux/x64/release/bundle .
+    artifacts:
+      - client/build/K24Meet-linux-x64.tar.gz
