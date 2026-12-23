@@ -9,3 +9,4 @@ vps/vps.config
 key.properties
 *.mobileprovision
 HANDOFF.md
+/dist/

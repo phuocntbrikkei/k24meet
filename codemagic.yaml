@@ -1,8 +1,8 @@
 # Build K24 Meet trên Codemagic. Mỗi nền tảng là một workflow, chạy khi:
 #   - bấm "Start new build" và chọn workflow, hoặc
 #   - đẩy tag dạng v1.0.0 (./push.sh "nội dung" v1.0.0)
-# Android, iOS, macOS chạy trên mac_mini_m2 (có phút miễn phí).
-# Windows và Linux cần bật Billing trên Codemagic.
+# Tất cả chạy trên mac_mini_m2 (có phút miễn phí).
+# Bản Windows build trên máy: ./build-windows.sh
 # Artifact khai báo cả đường dẫn tính từ gốc repo lẫn từ working_directory; chỉ một cái khớp.
 definitions:
   versions: &versions
@@ -37,31 +37,35 @@ workflows:
       - client/build/app/outputs/flutter-apk/app-release.apk
       - build/app/outputs/flutter-apk/app-release.apk
 
-  ios-unsigned:
-    name: iOS (IPA chưa ký)
+  ios:
+    name: iOS (ký App Store)
     instance_type: mac_mini_m2
     max_build_duration: 60
     working_directory: client
+    # integrations:
+    #   app_store_connect: TEN_API_KEY   # tên key trong Codemagic: Integrations > Developer Portal
     environment:
       <<: *versions
       xcode: latest
       cocoapods: default
+      # Tự lấy chứng chỉ và profile app_store khớp bundle ID trong Code signing identities.
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: k24meet.org
     triggering: *tag_trigger
     scripts:
       - *pub_get
-      - name: Build iOS không ký
-        script: flutter build ios --release --no-codesign --build-number=$PROJECT_BUILD_NUMBER
-      - name: Đóng gói IPA
-        # IPA này để kiểm tra build, chưa cài được lên iPhone. Bước ký và TestFlight thêm sau.
-        script: |
-          set -e
-          mkdir -p build/ipa/Payload
-          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
-          cd build/ipa
-          zip -qry K24Meet-unsigned.ipa Payload
+      - name: Áp dụng chứng chỉ và profile
+        script: xcode-project use-profiles
+      - name: Build IPA
+        # App Store Connect yêu cầu build number tăng dần; PROJECT_BUILD_NUMBER tự tăng mỗi lần build.
+        script: flutter build ipa --release --build-number=$PROJECT_BUILD_NUMBER --export-options-plist=$HOME/export_options.plist
     artifacts:
-      - client/build/ipa/*.ipa
-      - build/ipa/*.ipa
+      - client/build/ios/ipa/*.ipa
+      - build/ios/ipa/*.ipa
+    # publishing:
+    #   app_store_connect:
+    #     auth: integration
 
   macos:
     name: macOS
@@ -82,45 +86,3 @@ workflows:
     artifacts:
       - client/build/K24Meet-macos.zip
       - build/K24Meet-macos.zip
-
-  windows:
-    name: Windows
-    instance_type: windows_x2
-    max_build_duration: 60
-    working_directory: client
-    environment:
-      <<: *versions
-    triggering: *tag_trigger
-    scripts:
-      - *pub_get
-      - name: Build Windows
-        script: flutter build windows --release
-      - name: Nén ứng dụng
-        script: 7z a -r build/K24Meet-windows.zip ./build/windows/x64/runner/Release/*
-    artifacts:
-      - client/build/K24Meet-windows.zip
-      - build/K24Meet-windows.zip
-
-  linux:
-    name: Linux
-    instance_type: linux_x2
-    max_build_duration: 60
-    working_directory: client
-    environment:
-      <<: *versions
-      ubuntu: 24.04
-    triggering: *tag_trigger
-    scripts:
-      - name: Cài công cụ build
-        script: |
-          set -e
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libpulse-dev
-      - *pub_get
-      - name: Build Linux
-        script: flutter build linux --release --build-number=$PROJECT_BUILD_NUMBER
-      - name: Nén ứng dụng
-        script: tar -czf build/K24Meet-linux-x64.tar.gz -C build/linux/x64/release/bundle .
-    artifacts:
-      - client/build/K24Meet-linux-x64.tar.gz
-      - build/K24Meet-linux-x64.tar.gz

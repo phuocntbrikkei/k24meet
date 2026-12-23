@@ -1,7 +1,7 @@
 #!/bin/sh
 # Commit và đẩy lên GitHub. Chạy bằng Git Bash:
 #   ./push.sh "nội dung thay đổi"           chỉ đẩy mã nguồn
-#   ./push.sh "nội dung thay đổi" v1.0.1    đẩy và gắn tag để Codemagic build tất cả nền tảng
+#   ./push.sh "nội dung thay đổi" v1.0.1    đẩy và gắn tag để Codemagic build Android, iOS, macOS
 set -e
 cd "$(dirname "$0")"
 MSG="${1:?Thiếu nội dung thay đổi. Ví dụ: ./push.sh \"sửa giao diện\"}"
