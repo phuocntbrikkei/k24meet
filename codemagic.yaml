@@ -38,12 +38,12 @@ workflows:
       - build/app/outputs/flutter-apk/app-release.apk
 
   ios:
-    name: iOS (ký App Store)
+    name: iOS (TestFlight)
     instance_type: mac_mini_m2
     max_build_duration: 60
     working_directory: client
-    # integrations:
-    #   app_store_connect: TEN_API_KEY   # tên key trong Codemagic: Integrations > Developer Portal
+    integrations:
+      app_store_connect: appstorekey # tên key trong Codemagic: Integrations > Developer Portal
     environment:
       <<: *versions
       xcode: latest
@@ -63,9 +63,10 @@ workflows:
     artifacts:
       - client/build/ios/ipa/*.ipa
       - build/ios/ipa/*.ipa
-    # publishing:
-    #   app_store_connect:
-    #     auth: integration
+    # Tải lên App Store Connect; bản build xuất hiện trong TestFlight sau khi Apple xử lý xong.
+    publishing:
+      app_store_connect:
+        auth: integration
 
   macos:
     name: macOS
